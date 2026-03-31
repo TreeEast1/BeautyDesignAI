@@ -1,0 +1,165 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum AuthProvider {
+  GUEST
+  WECHAT
+}
+
+enum ConsentType {
+  FACE_PROCESSING
+  PRIVACY_POLICY
+  TERMS
+  DISCLAIMER
+}
+
+enum GenerationStatus {
+  QUEUED
+  PROCESSING
+  SUCCEEDED
+  FAILED
+  CANCELED
+}
+
+enum Mode {
+  CONSULTATION
+  FUN
+}
+
+model User {
+  id               String             @id @default(cuid())
+  openId           String?            @unique
+  authProvider     AuthProvider       @default(GUEST)
+  nickname         String?
+  ageConfirmed     Boolean            @default(false)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  consents         ConsentRecord[]
+  images           UploadedImage[]
+  jobs             GenerationJob[]
+  plans            SavedPlan[]
+  deleteRequests   DeleteRequest[]
+}
+
+model ConsentRecord {
+  id          String      @id @default(cuid())
+  userId      String
+  consentType ConsentType
+  accepted    Boolean
+  version     String
+  createdAt   DateTime    @default(now())
+  user        User        @relation(fields: [userId], references: [id])
+}
+
+model UploadedImage {
+  id           String               @id @default(cuid())
+  userId       String
+  storageKey   String
+  originalName String
+  mimeType     String
+  size         Int
+  width        Int
+  height       Int
+  createdAt    DateTime             @default(now())
+  user         User                 @relation(fields: [userId], references: [id])
+  analyses     FaceAnalysisResult[]
+  jobs         GenerationJob[]
+}
+
+model FaceAnalysisResult {
+  id                     String        @id @default(cuid())
+  imageId                String
+  accepted               Boolean
+  faceCount              Int
+  frontalScore           Float
+  blurScore              Float
+  occlusionScore         Float
+  requiresAgeConfirmation Boolean     @default(false)
+  reasonsJson            String
+  createdAt              DateTime      @default(now())
+  image                  UploadedImage @relation(fields: [imageId], references: [id])
+}
+
+model PromptSnapshot {
+  id             String          @id @default(cuid())
+  version        String
+  prompt         String
+  negativePrompt String
+  safetyPrompt   String
+  metadataJson   String
+  createdAt      DateTime        @default(now())
+  jobs           GenerationJob[]
+}
+
+model GenerationJob {
+  id               String             @id @default(cuid())
+  userId           String
+  imageId          String
+  promptSnapshotId String
+  provider         String
+  mode             Mode
+  status           GenerationStatus   @default(QUEUED)
+  progress         Int                @default(0)
+  errorMessage     String?
+  retryCount       Int                @default(0)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  completedAt      DateTime?
+  user             User               @relation(fields: [userId], references: [id])
+  image            UploadedImage      @relation(fields: [imageId], references: [id])
+  promptSnapshot   PromptSnapshot     @relation(fields: [promptSnapshotId], references: [id])
+  selectedProjects SelectedProject[]
+  previewResults   PreviewResult[]
+}
+
+model SelectedProject {
+  id            String        @id @default(cuid())
+  jobId         String
+  projectId     String
+  intensity     String
+  naturalness   Int
+  styleDirection String?
+  note          String?
+  createdAt     DateTime      @default(now())
+  job           GenerationJob @relation(fields: [jobId], references: [id])
+}
+
+model PreviewResult {
+  id               String        @id @default(cuid())
+  jobId            String
+  imageUrl         String
+  thumbnailUrl     String?
+  compareCardUrl   String?
+  watermarkEnabled Boolean       @default(true)
+  metadataJson     String
+  createdAt        DateTime      @default(now())
+  job              GenerationJob @relation(fields: [jobId], references: [id])
+}
+
+model SavedPlan {
+  id             String   @id @default(cuid())
+  userId         String
+  title          String
+  summary        String
+  selectedGoals  String
+  communicationTips String
+  disclaimer     String
+  createdAt      DateTime @default(now())
+  user           User     @relation(fields: [userId], references: [id])
+}
+
+model DeleteRequest {
+  id            String   @id @default(cuid())
+  userId        String
+  status        String   @default("PENDING")
+  requestedAt   DateTime @default(now())
+  processedAt   DateTime?
+  note          String?
+  user          User     @relation(fields: [userId], references: [id])
+}

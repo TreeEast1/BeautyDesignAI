@@ -1,0 +1,11 @@
+{
+  "appid": "touristappid",
+  "projectname": "AestheticMirror",
+  "setting": {
+    "es6": true,
+    "minified": true,
+    "postcss": true,
+    "urlCheck": false
+  },
+  "compileType": "miniprogram"
+}
